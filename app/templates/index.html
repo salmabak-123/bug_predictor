@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bug Predictor — Détection de bugs Python</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Bug Predictor</h1>
+        <p class="subtitle">Analyse statique AST/Radon, historique Git &amp; Machine Learning</p>
+      </div>
+      <div class="badge" id="active-model-badge">Modèle actif : chargement...</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="tab-snippet">1. Copier-coller du code</button>
+      <button class="tab" data-tab="tab-file">2. Uploader un fichier .py</button>
+      <button class="tab" data-tab="tab-git">3. Historique Git</button>
+      <button class="tab" data-tab="tab-ml">4. Dataset &amp; Évaluation ML</button>
+    </nav>
+
+    <!-- ONGLET 1 : SNIPPET -->
+    <section id="tab-snippet" class="panel active">
+      <h2>Analyser un extrait de code Python</h2>
+
+      <label for="preset-select">Choisir un fichier / scénario de test</label>
+      <select id="preset-select">
+        <option value="high_complexity" selected>traitement_complexe.py — Boucles imbriquées &amp; forte complexité</option>
+        <option value="clean_simple">module_propre.py — Fonction simple (faible complexité)</option>
+        <option value="medium_logic">module_exemple.py — Conditions &amp; boucles modérées</option>
+        <option value="data_validator">validateur_donnees.py — Validation &amp; branchements</option>
+      </select>
+
+      <label for="snippet-code">Code source Python</label>
+      <textarea id="snippet-code" rows="12"></textarea>
+
+      <button class="btn primary" id="btn-analyze-snippet">Lancer l'analyse</button>
+      <div id="snippet-result" class="result-box hidden"></div>
+    </section>
+
+    <!-- ONGLET 2 : UPLOAD .PY -->
+    <section id="tab-file" class="panel">
+      <h2>Analyser un fichier Python (.py)</h2>
+      <p>Sélectionnez un fichier <code>.py</code> depuis votre ordinateur pour calculer ses métriques et sa probabilité de bug.</p>
+      <input type="file" id="py-file-input" accept=".py" />
+      <button class="btn primary" id="btn-analyze-file">Analyser le fichier</button>
+      <div id="file-result" class="result-box hidden"></div>
+    </section>
+
+    <!-- ONGLET 3 : DÉPÔT GIT -->
+    <section id="tab-git" class="panel">
+      <h2>Analyser un dépôt Git local</h2>
+      <p>Extrayez l'historique des commits (nombre de commits, corrections de bugs, auteurs) et les métriques de code de chaque fichier <code>.py</code>.</p>
+      <label for="git-path-input">Chemin local du dépôt Git</label>
+      <input type="text" id="git-path-input" placeholder="Ex: C:\Users\Acer\Documents\GL\bug_predictor" />
+      <button class="btn primary" id="btn-analyze-git">Analyser le dépôt Git</button>
+      <div id="git-result" class="result-box hidden"></div>
+    </section>
+
+    <!-- ONGLET 4 : DATASET & ML -->
+    <section id="tab-ml" class="panel">
+      <h2>Comparaison des modèles ML &amp; Ré-entraînement</h2>
+      <div class="actions-row">
+        <button class="btn secondary" id="btn-refresh-metrics">Actualiser les métriques</button>
+      </div>
+      <div id="metrics-summary" class="result-box"></div>
+
+      <hr />
+      <h3>Entraîner sur un nouveau dataset CSV</h3>
+      <p>Importez un fichier <code>.csv</code> contenant les métriques extraites (ex. <code>defectors_time_sample.csv</code>).</p>
+      <input type="file" id="csv-file-input" accept=".csv" />
+      <button class="btn primary" id="btn-train-csv">Entraîner et comparer les modèles</button>
+      <div id="train-result" class="result-box hidden"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
