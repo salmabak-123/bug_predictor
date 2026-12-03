@@ -6,7 +6,7 @@ import pandas as pd
 
 
 def generate_synthetic_defect_dataset(
-    output_csv: str = "data/processed/bug_metrics_sample.csv",
+    output_csv: str,
     n_samples: int = 1200,
     random_state: int = 42,
 ) -> str:
@@ -70,10 +70,3 @@ def generate_synthetic_defect_dataset(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out_path, index=False)
     return str(out_path)
-
-
-def ensure_default_dataset(csv_path: str = "data/processed/bug_metrics_sample.csv") -> str:
-    path = Path(csv_path)
-    if not path.exists():
-        return generate_synthetic_defect_dataset(csv_path)
-    return str(path)
