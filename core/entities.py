@@ -22,7 +22,7 @@ class CodeSource:
         try:
             ast.parse(self.contenu)
             return True
-        except SyntaxError:
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             return False
 
 
@@ -70,10 +70,10 @@ class Dataset:
         "num_conditions",
         "num_loops",
         "cyclomatic_complexity",
-        "commit_count",
-        "bugfix_commit_count",
-        "author_count",
     ]
+    # Les métriques Git (commit_count, bugfix_commit_count, author_count) sont affichées
+    # mais exclues du modèle : dans l'échantillon, elles sont calculées à partir des
+    # lignes à prédire (fuite de données).
     TARGET_COLUMN: str = "is_buggy"
 
     def __init__(self, chemin: str) -> None:
@@ -98,7 +98,7 @@ class Dataset:
 
         for col in self.FEATURE_COLUMNS:
             if col not in df.columns:
-                df[col] = 0.0
+                raise KeyError(f"Colonne '{col}' absente du dataset.")
             df[col] = pd.to_numeric(df[col], errors="coerce")
             median_val = df[col].median() if not df[col].dropna().empty else 0.0
             df[col] = df[col].fillna(median_val).clip(lower=0)
