@@ -5,6 +5,10 @@ import json
 from pathlib import Path
 from typing import Any, Dict
 
+from sklearn.dummy import DummyClassifier
+from sklearn.model_selection import cross_val_score
+
+from core import config
 from core.entities import Dataset
 from core.model import ModeleML
 from core.strategies import (
@@ -14,7 +18,6 @@ from core.strategies import (
     RandomForestStrategy,
 )
 from pipeline.evaluator import EvaluateurML
-from utils.sample_generator import ensure_default_dataset
 
 
 class EntraineurML:
@@ -45,29 +48,44 @@ class EntraineurML:
         modele.sauvegarder(chemin_modele)
 
     def comparer_algorithmes(
-        self, dataset: Dataset, output_dir: str = "models"
+        self, dataset: Dataset, output_dir: str | None = None
     ) -> Dict[str, Any]:
-        """Entraîne toutes les stratégies disponibles, compare leur F1-score et sauvegarde le meilleur."""
+        """Compare les stratégies et sauvegarde la meilleure.
+
+        La sélection utilise la balanced accuracy en validation croisée sur le jeu
+        d'entraînement ; le jeu de test sert uniquement à l'évaluation.
+        """
         X_train, X_test, y_train, y_test = dataset.diviser()
         comparatif: Dict[str, Any] = {}
         meilleur_modele: ModeleML | None = None
-        meilleur_f1 = -1.0
+        meilleur_score = -1.0
+        if y_train.nunique() < 2 or y_train.value_counts().min() < 3:
+            raise ValueError("Le dataset doit contenir assez d'exemples des deux classes.")
 
         for key, strat in self.STRATEGIES.items():
             modele = ModeleML(algorithme=strat.nom, strategy=strat)
             modele.entrainer(X_train, y_train)
             metrics = self.evaluer(modele, X_test, y_test)
             modele._metriques_evaluation = metrics
+            score = cross_val_score(
+                strat.build_estimator(), X_train, y_train, cv=3, scoring="balanced_accuracy"
+            ).mean()
+            metrics["cv_balanced_accuracy"] = round(float(score), 4)
             comparatif[key] = metrics
 
-            if metrics["f1_score"] > meilleur_f1:
-                meilleur_f1 = metrics["f1_score"]
+            if score > meilleur_score:
+                meilleur_score = score
                 meilleur_modele = modele
 
+        baseline = ModeleML(algorithme="Baseline (classe majoritaire)")
+        baseline._modele_entraine = DummyClassifier().fit(X_train, y_train)
+        comparatif["baseline"] = self.evaluer(baseline, X_test, y_test)
+
         if meilleur_modele is not None:
-            model_path = str(Path(output_dir) / "bug_predictor_rf.joblib")
+            target = Path(output_dir) if output_dir else config.model_dir()
+            model_path = str(target / config.model_path().name)
             self.sauvegarder(meilleur_modele, model_path)
-            metrics_path = Path(output_dir) / "evaluation_report.json"
+            metrics_path = target / config.report_path().name
             metrics_path.write_text(
                 json.dumps(
                     {
@@ -86,18 +104,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Entraînement du modèle Bug Predictor")
     parser.add_argument(
         "--dataset",
-        default="data/processed/bug_metrics_sample.csv",
+        default=str(config.DEFAULT_DATASET),
         help="Chemin vers le dataset CSV",
     )
     parser.add_argument(
         "--output-dir",
-        default="models",
+        default=None,
         help="Dossier de sauvegarde du modèle et du rapport d'évaluation",
     )
     args = parser.parse_args()
 
-    csv_path = ensure_default_dataset(args.dataset)
-    dataset = Dataset(csv_path)
+    dataset = Dataset(args.dataset)
     dataset.importer()
     dataset.nettoyer()
 
