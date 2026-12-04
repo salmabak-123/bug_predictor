@@ -20,9 +20,12 @@ class AnalyseurCode:
         if not code.valider():
             raise ValueError(f"Code source invalide ou vide pour '{code.nom_fichier}'.")
 
-        metrics_dict = self._extracteur.extraire_dictionnaire(
-            code.contenu, git_metrics=code.historique_git
-        )
+        try:
+            metrics_dict = self._extracteur.extraire_dictionnaire(
+                code.contenu, git_metrics=code.historique_git
+            )
+        except (RecursionError, MemoryError) as exc:
+            raise ValueError(f"Code trop imbriqué pour '{code.nom_fichier}'.") from exc
         probabilite = self._modele.predire(metrics_dict)
         return Prediction(
             nom_fichier=code.nom_fichier,
@@ -41,7 +44,11 @@ class AnalyseurCode:
             except ValueError as exc:
                 erreurs.append({"nom_fichier": item.nom_fichier, "erreur": str(exc)})
 
-        predictions.sort(key=lambda x: x["probabilite_bug"], reverse=True)
+        # À probabilité égale, le fichier le plus souvent corrigé passe en premier.
+        predictions.sort(
+            key=lambda x: (x["probabilite_bug"], x["metriques"]["bugfix_commit_count"]),
+            reverse=True,
+        )
         return {
             "total_analyses": len(predictions),
             "total_erreurs": len(erreurs),
@@ -54,4 +61,9 @@ class AnalyseurCode:
         fichiers = analyseur_git.recuperer_fichiers()
         if not fichiers:
             raise ValueError("Aucun fichier Python (.py) trouvé dans ce dépôt Git.")
-        return self.analyser_lot(fichiers)
+        rapport = self.analyser_lot(fichiers)
+        rapport["fichiers_a_risque"] = sum(
+            p["niveau_risque"] == "Élevé" for p in rapport["predictions"]
+        )
+        rapport["contenus"] = {f.nom_fichier: f.contenu for f in fichiers}
+        return rapport
