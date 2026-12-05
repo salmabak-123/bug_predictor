@@ -1,4 +1,6 @@
 import subprocess
+
+import git
 from fastapi.testclient import TestClient
 from app.api import app
 from utils.git_analyzer import AnalyseurGit
@@ -85,3 +87,46 @@ def test_api_endpoints_end_to_end(tmp_path):
         r_train = client.post("/train/dataset", files={"file": ("mini.csv", f, "text/csv")})
     assert r_train.status_code == 200
     assert "comparaison_modeles" in r_train.json()
+
+
+def test_api_ast_diagnostics_and_guards():
+    client = TestClient(app)
+
+    cases = [
+        ("def f():\n    while True:\n        pass\n", "Boucle infinie (non terminante)"),
+        ("def f():\n    x = 0\n    while True:\n        x += 1\n        if x == 3:\n            break\n", "Aucun bug détecté"),
+        ("def f(a, b):\n    if b == 0:\n        return 0\n    return a / b\n", "Aucun bug détecté"),
+        ("def f(a, b):\n    return a / b\n", "Division par zéro potentielle"),
+        ("def f(x, items=[]):\n    items.append(x)\n    return items\n", "Argument par défaut mutable"),
+    ]
+
+    for code, expected_type in cases:
+        res = client.post("/predict/snippet", json={"nom_fichier": "test.py", "contenu": code})
+        assert res.status_code == 200
+        assert res.json()["type_bug"] == expected_type
+
+
+def test_git_non_repository_returns_400(api_client, tmp_path):
+    response = api_client.post("/predict/git", json={"chemin_depot": str(tmp_path)})
+    assert response.status_code == 400
+
+
+def test_git_url_is_diagnosed_before_clone_is_removed(api_client, tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    _init_git_repo(source)
+    (source / "loop.py").write_text("def f():\n    while True:\n        pass\n", encoding="utf-8")
+    subprocess.run(["git", "add", "loop.py"], cwd=source, check=True)
+    subprocess.run(["git", "commit", "-m", "feat: loop"], cwd=source, check=True,
+                   capture_output=True)
+    real_clone = git.Repo.clone_from
+    monkeypatch.setattr(git.Repo, "clone_from", lambda url, to: real_clone(str(source), to))
+
+    response = api_client.post("/predict/git", json={"chemin_depot": "https://example.invalid/r"})
+
+    assert response.status_code == 200
+    body = response.json()
+    types = {p["nom_fichier"]: p["type_bug"] for p in body["predictions"]}
+    assert types["loop.py"] == "Boucle infinie (non terminante)"
+    assert "fichiers_a_risque" in body
+    assert "contenus" not in body

@@ -3,83 +3,170 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    // Applique le thème enregistré avant l'affichage de la page
+    try {
+      if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
+    } catch (e) {}
+  </script>
   <title>Bug Predictor — Détection de bugs Python</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="/static/style.css?v=27" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <div>
-        <h1>Bug Predictor</h1>
-        <p class="subtitle">Analyse statique AST/Radon, historique Git &amp; Machine Learning</p>
-      </div>
-      <div class="badge" id="active-model-badge">Modèle actif : chargement...</div>
+
+  <div class="app-layout">
+    <!-- ============ SIDEBAR ============ -->
+    <aside class="sidebar" aria-label="Navigation principale">
+      <a class="brand" href="#" aria-label="Bug Predictor — accueil">
+        <span class="brand-mark" aria-hidden="true">b</span>
+        <span class="brand-name">bugpredict<span class="dot">.</span></span>
+      </a>
+
+      <nav class="tabs" role="tablist" aria-label="Sections de l'application">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-snippet">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>
+          <span class="tab-label">Copier-coller</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-file">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M12 18v-6M9 15l3-3 3 3"/></svg>
+          <span class="tab-label">Fichier .py</span>
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-git">
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.500v7M18 10.500c0 4-5 4-9.500 6"/></svg>
+          <span class="tab-label">Historique Git</span>
+        </button>
+      </nav>
+
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Mode sombre" aria-pressed="false" title="Changer de thème">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M5 19l1.500-1.500M17.500 6.500L19 5"/></svg>
+      </button>
+
+    </aside>
+
+    <!-- ============ MAIN CONTENT ============ -->
+    <div class="scroll-progress" aria-hidden="true"></div>
+    <div class="main-wrapper">
+      <header class="hero">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <h1>Anticipez les bugs de <span>votre code Python</span></h1>
+            <p>Obtenez un score de risque à partir d'un extrait, d'un fichier ou d'un dépôt Git.</p>
+          </div>
+          <div class="scanner" aria-hidden="true">
+            <div class="scanner-window">
+              <i class="" style="--indent:0;--size:46%"></i>
+              <i class="" style="--indent:1;--size:62%"></i>
+              <i class="" style="--indent:2;--size:38%"></i>
+              <i class="" style="--indent:3;--size:54%"></i>
+              <i class="flaw" style="--indent:3;--size:72%"></i>
+              <i class="" style="--indent:2;--size:30%"></i>
+              <i class="" style="--indent:1;--size:48%"></i>
+              <i class="" style="--indent:0;--size:34%"></i>
+              <b class="scanner-beam"></b>
+            </div>
+            <div class="scanner-bug">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M3 9l4 3M21 9l-4 3M2 15h5M22 15h-5M4 21l4-3M20 21l-4-3"/></svg>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- PANEL 1 : SNIPPET -->
+        <section id="tab-snippet" class="tab-panel active" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <h2>Analyser un extrait de code Python</h2>
+              <p class="card-lead">Collez votre code Python, puis lancez l'analyse pour obtenir un score de risque de bug.</p>
+            </div>
+
+            <div class="ide">
+              <div class="ide-main">
+                <div class="ide-dots"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><button type="button" class="ide-clear" id="btn-clear">Effacer</button></div>
+                <div class="ide-tabs"><div class="ide-tab"><span class="py-icon">PY</span><span id="ide-tab-name">snippet.py</span></div></div>
+                <div class="ide-breadcrumb">code › <span id="ide-crumb-name">snippet.py</span></div>
+                <div class="ide-body">
+                  <div class="ide-gutter" id="code-gutter" aria-hidden="true"><pre></pre></div>
+                  <div class="ide-code">
+                    <pre class="ide-highlight" id="code-highlight" aria-hidden="true"><code></code></pre>
+                    <textarea id="snippet-code" class="code-input" aria-label="Code source Python" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="# Collez votre code Python ici…"></textarea>
+                  </div>
+                </div>
+                <div class="ide-status"><span id="ide-cursor">Ln 1, Col 1</span><span>Espaces : 4 · UTF-8 · Python</span></div>
+              </div>
+            </div>
+
+            <div class="actions-row">
+              <button class="btn-primary" id="btn-analyze-snippet">Lancer l'analyse</button>
+              <span class="shortcut"><kbd>Ctrl</kbd> + <kbd>Entrée</kbd></span>
+            </div>
+
+            <div id="snippet-result" class="result-box hidden" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 2 : UPLOAD -->
+        <section id="tab-file" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <h2>Analyser un fichier Python (.py)</h2>
+              <p class="card-lead">Sélectionnez un fichier <code>.py</code> depuis votre ordinateur pour obtenir sa probabilité de bug.</p>
+            </div>
+
+            <div class="form-group">
+              <label for="py-file-input">Fichier source</label>
+              <div class="dropzone">
+                <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                <strong class="dropzone-title" data-default="Glissez votre fichier .py ici">Glissez votre fichier .py ici</strong>
+                <span class="dropzone-hint" data-default="ou cliquez pour parcourir">ou cliquez pour parcourir</span>
+                <input type="file" id="py-file-input" accept=".py" />
+              </div>
+            </div>
+
+            <div class="actions-row">
+              <button class="btn-primary" id="btn-analyze-file">Analyser le fichier</button>
+            </div>
+
+            <div id="file-result" class="result-box hidden" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- PANEL 3 : GIT -->
+        <section id="tab-git" class="tab-panel" role="tabpanel">
+          <div class="card">
+            <div class="card-head">
+              <h2>Analyser un dépôt Git local</h2>
+              <p class="card-lead">Extrayez l'historique des commits et les métriques de code de chaque fichier <code>.py</code>.</p>
+            </div>
+
+            <div class="form-group">
+              <label for="git-path-input">Chemin local du dépôt Git</label>
+              <input type="text" id="git-path-input" placeholder="Ex : C:\Users\Acer\Documents\GL\bug_predictor" />
+              <p class="hint">Le chemin doit pointer vers un dossier contenant un sous-dossier <code>.git</code>.</p>
+            </div>
+
+            <div class="actions-row">
+              <button class="btn-primary" id="btn-analyze-git">Analyser le dépôt Git</button>
+            </div>
+
+            <div id="git-result" class="result-box hidden" aria-live="polite"></div>
+          </div>
+        </section>
+
+      </main>
+
+      <footer class="page-footer">
+        <span>Bug Predictor</span>
+        <span class="footer-sep">·</span>
+        <span>Analyse statique de code Python</span>
+      </footer>
     </div>
-  </header>
+  </div>
 
-  <main class="container">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="tab-snippet">1. Copier-coller du code</button>
-      <button class="tab" data-tab="tab-file">2. Uploader un fichier .py</button>
-      <button class="tab" data-tab="tab-git">3. Historique Git</button>
-      <button class="tab" data-tab="tab-ml">4. Dataset &amp; Évaluation ML</button>
-    </nav>
-
-    <!-- ONGLET 1 : SNIPPET -->
-    <section id="tab-snippet" class="panel active">
-      <h2>Analyser un extrait de code Python</h2>
-
-      <label for="preset-select">Choisir un fichier / scénario de test</label>
-      <select id="preset-select">
-        <option value="high_complexity" selected>traitement_complexe.py — Boucles imbriquées &amp; forte complexité</option>
-        <option value="clean_simple">module_propre.py — Fonction simple (faible complexité)</option>
-        <option value="medium_logic">module_exemple.py — Conditions &amp; boucles modérées</option>
-        <option value="data_validator">validateur_donnees.py — Validation &amp; branchements</option>
-      </select>
-
-      <label for="snippet-code">Code source Python</label>
-      <textarea id="snippet-code" rows="12"></textarea>
-
-      <button class="btn primary" id="btn-analyze-snippet">Lancer l'analyse</button>
-      <div id="snippet-result" class="result-box hidden"></div>
-    </section>
-
-    <!-- ONGLET 2 : UPLOAD .PY -->
-    <section id="tab-file" class="panel">
-      <h2>Analyser un fichier Python (.py)</h2>
-      <p>Sélectionnez un fichier <code>.py</code> depuis votre ordinateur pour calculer ses métriques et sa probabilité de bug.</p>
-      <input type="file" id="py-file-input" accept=".py" />
-      <button class="btn primary" id="btn-analyze-file">Analyser le fichier</button>
-      <div id="file-result" class="result-box hidden"></div>
-    </section>
-
-    <!-- ONGLET 3 : DÉPÔT GIT -->
-    <section id="tab-git" class="panel">
-      <h2>Analyser un dépôt Git local</h2>
-      <p>Extrayez l'historique des commits (nombre de commits, corrections de bugs, auteurs) et les métriques de code de chaque fichier <code>.py</code>.</p>
-      <label for="git-path-input">Chemin local du dépôt Git</label>
-      <input type="text" id="git-path-input" placeholder="Ex: C:\Users\Acer\Documents\GL\bug_predictor" />
-      <button class="btn primary" id="btn-analyze-git">Analyser le dépôt Git</button>
-      <div id="git-result" class="result-box hidden"></div>
-    </section>
-
-    <!-- ONGLET 4 : DATASET & ML -->
-    <section id="tab-ml" class="panel">
-      <h2>Comparaison des modèles ML &amp; Ré-entraînement</h2>
-      <div class="actions-row">
-        <button class="btn secondary" id="btn-refresh-metrics">Actualiser les métriques</button>
-      </div>
-      <div id="metrics-summary" class="result-box"></div>
-
-      <hr />
-      <h3>Entraîner sur un nouveau dataset CSV</h3>
-      <p>Importez un fichier <code>.csv</code> contenant les métriques extraites (ex. <code>defectors_time_sample.csv</code>).</p>
-      <input type="file" id="csv-file-input" accept=".csv" />
-      <button class="btn primary" id="btn-train-csv">Entraîner et comparer les modèles</button>
-      <div id="train-result" class="result-box hidden"></div>
-    </section>
-  </main>
-
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=27"></script>
 </body>
 </html>
