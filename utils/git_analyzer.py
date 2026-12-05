@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Dict, List
 
 try:
-    from git import Repo, GitCommandError
+    from git import GitCommandError, InvalidGitRepositoryError, Repo
     HAS_GITPYTHON = True
 except ImportError:
     Repo = None  # type: ignore
     GitCommandError = Exception  # type: ignore
+    InvalidGitRepositoryError = Exception  # type: ignore
     HAS_GITPYTHON = False
 
 from core.entities import CodeSource
@@ -49,6 +50,10 @@ class AnalyseurGit:
             return Path(self._temp_dir)
 
         p = Path(self._chemin_depot)
+        if p.exists() and not (p / ".git").exists():
+            raise ValueError(
+                f"Ce dossier n'est pas la racine d'un dépôt Git : {self._chemin_depot}"
+            )
         if not p.exists():
             raise FileNotFoundError(f"Dépôt introuvable : {self._chemin_depot}")
         return p
@@ -63,7 +68,10 @@ class AnalyseurGit:
         stats: Dict[str, Dict[str, object]] = {}
 
         if HAS_GITPYTHON:
-            repo = Repo(str(root))
+            try:
+                repo = Repo(str(root))
+            except InvalidGitRepositoryError as exc:
+                raise ValueError(f"Dépôt Git invalide : {self._chemin_depot}") from exc
             if not repo.head.is_valid():
                 return {}
             for commit in repo.iter_commits():
@@ -120,12 +128,18 @@ class AnalyseurGit:
             root = Path(self._temp_dir or self._chemin_depot)
             result: List[CodeSource] = []
             for py_file in sorted(root.rglob("*.py")):
-                if any(part in {".git", ".venv", "venv"} for part in py_file.parts):
+                relatif = py_file.relative_to(root)
+                if any(part in {".git", ".venv", "venv"} for part in relatif.parts):
                     continue
-                rel = py_file.relative_to(root).as_posix()
+                # Ne pas suivre un lien symbolique pointant hors du dépôt.
+                if not py_file.resolve().is_relative_to(root.resolve()):
+                    continue
+                rel = relatif.as_posix()
                 try:
                     content = py_file.read_text(encoding="utf-8", errors="ignore")
                 except OSError:
+                    continue
+                if not content.strip():
                     continue
                 result.append(
                     CodeSource(

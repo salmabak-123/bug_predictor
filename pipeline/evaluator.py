@@ -4,6 +4,7 @@ from typing import Any, Dict
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
+    balanced_accuracy_score,
     confusion_matrix,
     f1_score,
     precision_score,
@@ -30,6 +31,7 @@ class EvaluateurML:
         return {
             "algorithme": modele.algorithme,
             "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
+            "balanced_accuracy": round(float(balanced_accuracy_score(y_test, y_pred)), 4),
             "precision": round(float(precision_score(y_test, y_pred, zero_division=0)), 4),
             "recall": round(float(recall_score(y_test, y_pred, zero_division=0)), 4),
             "f1_score": round(float(f1_score(y_test, y_pred, zero_division=0)), 4),

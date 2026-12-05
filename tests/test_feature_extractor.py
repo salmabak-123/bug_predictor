@@ -46,6 +46,7 @@ class Calculateur:
     assert metrics["commit_count"] == 7.0
     assert metrics["bugfix_commit_count"] == 2.0
     assert metrics["author_count"] == 3.0
+    assert "bugfix_commit_count" not in Dataset.FEATURE_COLUMNS
 
 
 def test_extracteur_vector_order_matches_dataset_columns():

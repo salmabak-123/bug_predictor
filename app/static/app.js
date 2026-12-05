@@ -1,85 +1,15 @@
-const SNIPPET_PRESETS = {
-  high_complexity: {
-    filename: "traitement_complexe.py",
-    code: `def analyser_graphe(noeuds, seuils, flags):
-    score = 0
-    for n in noeuds:
-        for s in seuils:
-            if n > s and flags.get("actif"):
-                if n % 2 == 0:
-                    score += (n - s) * 2
-                else:
-                    score += (n - s)
-            elif n == s:
-                score += 1
-            else:
-                if s < 0 and not flags.get("ignorer_negatifs"):
-                    score -= 2
-                elif s == 0:
-                    score += 0
-    while score > 1000:
-        if score % 3 == 0:
-            score //= 3
-        else:
-            score //= 2
-    return score
-`
-  },
-  clean_simple: {
-    filename: "module_propre.py",
-    code: `def additionner(a: int, b: int) -> int:
-    """Additionne deux entiers."""
-    return a + b
+function loaderHtml(message) {
+  return `<div class="loader" role="status"><i aria-hidden="true"></i><span>${message}</span></div>`;
+}
 
-
-def saluer(nom: str) -> str:
-    """Retourne un message de bienvenue."""
-    return f"Bonjour, {nom}!"
-`
-  },
-  medium_logic: {
-    filename: "module_exemple.py",
-    code: `def calculer_remise(prix, client_type, quantite, promo):
-    total = 0
-    for i in range(quantite):
-        if client_type == "VIP":
-            if promo and prix > 100:
-                total += prix * 0.7
-            else:
-                total += prix * 0.85
-        elif client_type == "REGULIER":
-            if quantite > 10:
-                total += prix * 0.9
-            else:
-                total += prix
-        else:
-            total += prix
-    return total
-`
-  },
-  data_validator: {
-    filename: "validateur_donnees.py",
-    code: `def valider_enregistrements(lignes):
-    valides = []
-    erreurs = 0
-    for idx, ligne in enumerate(lignes):
-        if not ligne or "id" not in ligne:
-            erreurs += 1
-            continue
-        if ligne.get("age", 0) < 0 or ligne.get("age", 0) > 130:
-            erreurs += 1
-        elif ligne.get("score") is not None and ligne["score"] >= 50:
-            valides.append(ligne["id"])
-        else:
-            erreurs += 1
-    return {"valides": valides, "erreurs": erreurs}
-`
-  }
-};
+function setBusy(id, busy) {
+  const btn = document.getElementById(id);
+  if (btn) btn.disabled = busy;
+}
 
 function riskClass(niveau) {
   if (niveau === "Élevé") return "risk-high";
-  if (niveau === "Moyen") return "risk-medium";
+  if (niveau === "Moyen") return "risk-mid";
   return "risk-low";
 }
 
@@ -117,155 +47,103 @@ function renderSinglePrediction(data, fallbackFilename = "snippet.py") {
   const pct = ((Number(data.probabilite_bug) || 0) * 100).toFixed(1);
   const bugType = escapeHtml(getBugType(data));
   const bugDetail = escapeHtml(getBugDetail(data));
-  const m = data.metriques || {};
+
+  const level = riskClass(data.niveau_risque);
+  const step = { "risk-low": 1, "risk-mid": 2, "risk-high": 3 }[level];
+  const value = Math.min(100, Math.max(0, Number(pct)));
 
   return `
-    <div class="alert ${riskClass(data.niveau_risque)}">
-      <strong>Fichier :</strong> ${escapeHtml(nomAffiche)} —
-      <strong>Probabilité de bug :</strong> ${pct}% —
-      <strong>Niveau de risque :</strong> ${escapeHtml(data.niveau_risque || "N/A")}
-    </div>
-    <div class="bug-diagnostic">
-      <p><strong>Type de bug :</strong> ${bugType}</p>
-      <p><strong>Détail :</strong> ${bugDetail}</p>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>LOC</th>
-          <th>SLOC</th>
-          <th>Ratio Comm.</th>
-          <th>Fonctions</th>
-          <th>Conditions</th>
-          <th>Boucles</th>
-          <th>Complexité Cyclo.</th>
-          <th>Commits</th>
-          <th>Bugfix Commits</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>${m.loc ?? "-"}</td>
-          <td>${m.sloc ?? "-"}</td>
-          <td>${m.comment_ratio !== undefined ? Number(m.comment_ratio).toFixed(2) : "-"}</td>
-          <td>${m.num_functions ?? "-"}</td>
-          <td>${m.num_conditions ?? "-"}</td>
-          <td>${m.num_loops ?? "-"}</td>
-          <td>${m.cyclomatic_complexity ?? "-"}</td>
-          <td>${m.commit_count ?? "-"}</td>
-          <td>${m.bugfix_commit_count ?? "-"}</td>
-        </tr>
-      </tbody>
-    </table>
+    <article class="report">
+      <header class="report-head">
+        <span class="report-check" aria-hidden="true">✓</span>
+        <div>
+          <h3>Rapport d'analyse</h3>
+          <p>${escapeHtml(nomAffiche)}</p>
+        </div>
+      </header>
+
+      <div class="report-score">
+        <div class="gauge" role="img" aria-label="Probabilité de bug : ${pct}%">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="gauge-track" cx="60" cy="60" r="52" />
+            <circle class="gauge-value" cx="60" cy="60" r="52" pathLength="100" style="--value:${value}" />
+          </svg>
+          <div class="gauge-text"><strong data-count="${value}">${pct}%</strong><span>Probabilité de bug</span></div>
+        </div>
+
+        <div class="level">
+          <span class="report-label">Niveau de risque</span>
+          <strong>${escapeHtml(data.niveau_risque || "N/A")}</strong>
+          <div class="level-scale" aria-hidden="true">
+            ${["Faible", "Moyen", "Élevé"]
+              .map((name, i) => `<div class="${i < step ? "on" : ""}"><i></i><small>${name}</small></div>`)
+              .join("")}
+          </div>
+        </div>
+      </div>
+
+      <div class="report-row">
+        <span class="report-label">Type de bug</span>
+        <h4>${bugType}</h4>
+      </div>
+      <div class="report-row">
+        <span class="report-label">Détail</span>
+        <p>${bugDetail}</p>
+      </div>
+    </article>
   `;
-}
-
-function renderMetricsReport(report) {
-  const badge = document.getElementById("active-model-badge");
-  if (badge && report && report.algorithme_actif) {
-    badge.textContent = `Modèle actif : ${report.algorithme_actif}`;
-  }
-  const comp = (report && report.comparaison_modeles) || {};
-  const entries = Object.values(comp);
-  if (!entries.length) {
-    return `<p>Modèle actif : <strong>${(report && report.algorithme_actif) || "N/A"}</strong>. Aucun rapport comparatif enregistré.</p>`;
-  }
-  const rows = entries
-    .map(
-      (r) => `
-      <tr>
-        <td><strong>${r.algorithme}</strong></td>
-        <td>${(Number(r.accuracy) * 100).toFixed(2)}%</td>
-        <td>${(Number(r.precision) * 100).toFixed(2)}%</td>
-        <td>${(Number(r.recall) * 100).toFixed(2)}%</td>
-        <td>${(Number(r.f1_score) * 100).toFixed(2)}%</td>
-        <td>${r.roc_auc !== undefined ? Number(r.roc_auc).toFixed(4) : "-"}</td>
-      </tr>`
-    )
-    .join("");
-
-  return `
-    <table>
-      <thead>
-        <tr>
-          <th>Algorithme</th>
-          <th>Accuracy</th>
-          <th>Precision</th>
-          <th>Recall</th>
-          <th>F1-Score</th>
-          <th>ROC-AUC</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-  `;
-}
-
-async function loadMetrics() {
-  const box = document.getElementById("metrics-summary");
-  if (!box) return;
-  try {
-    const res = await fetch("/metrics");
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || `Erreur HTTP ${res.status}`);
-    box.innerHTML = renderMetricsReport(data);
-  } catch (err) {
-    box.innerHTML = `<p class="error">Erreur de chargement des métriques : ${err.message}</p>`;
-  }
 }
 
 window.addEventListener("DOMContentLoaded", () => {
   // Navigation entre les 4 onglets
-  document.querySelectorAll(".tab").forEach((btn) => {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
+      
       const target = document.getElementById(btn.dataset.tab);
       if (target) target.classList.add("active");
     });
   });
 
-  // Synchronisation du menu déroulant de scénarios
-  const presetSelect = document.getElementById("preset-select");
   const codeTextarea = document.getElementById("snippet-code");
-
-  function syncPreset() {
-    if (!presetSelect || !codeTextarea) return;
-    const preset = SNIPPET_PRESETS[presetSelect.value] || SNIPPET_PRESETS.high_complexity;
-    codeTextarea.value = preset.code;
-  }
-
-  if (presetSelect) {
-    presetSelect.addEventListener("change", syncPreset);
-  }
-  syncPreset();
 
   // Onglet 1 : Analyse d'un scénario / snippet
   document.getElementById("btn-analyze-snippet")?.addEventListener("click", async () => {
     const box = document.getElementById("snippet-result");
-    const key = (presetSelect && presetSelect.value) || "high_complexity";
-    const preset = SNIPPET_PRESETS[key] || SNIPPET_PRESETS.high_complexity;
-    const contenu = codeTextarea ? codeTextarea.value : preset.code;
+    const contenu = codeTextarea ? codeTextarea.value : "";
+    if (!contenu.trim()) {
+      codeTextarea?.focus();
+      return;
+    }
 
     if (box) {
       box.classList.remove("hidden");
-      box.innerHTML = "Analyse en cours...";
+      box.innerHTML = loaderHtml("Analyse du code en cours…");
     }
+    setBusy("btn-analyze-snippet", true);
     try {
       const res = await fetch("/predict/snippet", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nom_fichier: preset.filename,
+          nom_fichier: "snippet.py",
           contenu: contenu
         })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `Erreur HTTP ${res.status}`);
-      if (box) box.innerHTML = renderSinglePrediction(data, preset.filename);
+      if (box) box.innerHTML = renderSinglePrediction(data, "snippet.py");
     } catch (err) {
-      if (box) box.innerHTML = `<div class="alert risk-high">Erreur : ${err.message}</div>`;
+      if (box) box.innerHTML = `<div class="risk-banner risk-high">Erreur : ${escapeHtml(err.message)}</div>`;
+    } finally {
+      setBusy("btn-analyze-snippet", false);
     }
   });
 
@@ -278,17 +156,20 @@ window.addEventListener("DOMContentLoaded", () => {
 
     if (box) {
       box.classList.remove("hidden");
-      box.innerHTML = "Analyse du fichier...";
+      box.innerHTML = loaderHtml("Analyse du fichier en cours…");
     }
     const form = new FormData();
     form.append("file", selectedFile);
+    setBusy("btn-analyze-file", true);
     try {
       const res = await fetch("/predict/file", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || `Erreur HTTP ${res.status}`);
       if (box) box.innerHTML = renderSinglePrediction(data, selectedFile.name);
     } catch (err) {
-      if (box) box.innerHTML = `<div class="alert risk-high">Erreur : ${err.message}</div>`;
+      if (box) box.innerHTML = `<div class="risk-banner risk-high">Erreur : ${escapeHtml(err.message)}</div>`;
+    } finally {
+      setBusy("btn-analyze-file", false);
     }
   });
 
@@ -299,7 +180,8 @@ window.addEventListener("DOMContentLoaded", () => {
     if (!pathInput || !box) return;
 
     box.classList.remove("hidden");
-    box.innerHTML = "Analyse du dépôt Git en cours...";
+    box.innerHTML = loaderHtml("Analyse du dépôt Git en cours…");
+    setBusy("btn-analyze-git", true);
     try {
       const res = await fetch("/predict/git", {
         method: "POST",
@@ -324,7 +206,7 @@ window.addEventListener("DOMContentLoaded", () => {
         )
         .join("");
       box.innerHTML = `
-        <p><strong>Total fichiers analysés :</strong> ${data.total_analyses} — <strong>À risque élevé :</strong> ${data.fichiers_a_risque}</p>
+        <p style="margin-bottom: 16px;"><strong>Total fichiers analysés :</strong> ${data.total_analyses} — <strong>À risque élevé :</strong> ${data.fichiers_a_risque}</p>
         <table>
           <thead>
             <tr>
@@ -342,32 +224,199 @@ window.addEventListener("DOMContentLoaded", () => {
         </table>
       `;
     } catch (err) {
-      box.innerHTML = `<div class="alert risk-high">Erreur : ${err.message}</div>`;
+      box.innerHTML = `<div class="risk-banner risk-high">Erreur : ${escapeHtml(err.message)}</div>`;
+    } finally {
+      setBusy("btn-analyze-git", false);
     }
   });
 
-  // Onglet 4 : Métriques & ré-entraînement CSV
-  document.getElementById("btn-refresh-metrics")?.addEventListener("click", loadMetrics);
+});
 
-  document.getElementById("btn-train-csv")?.addEventListener("click", async () => {
-    const input = document.getElementById("csv-file-input");
-    const box = document.getElementById("train-result");
-    if (!input || !input.files.length || !box) return;
+/* ========== Éditeur style VS Code (coloration Python) ========== */
+window.addEventListener("DOMContentLoaded", () => {
+  const area = document.getElementById("snippet-code");
+  const layer = document.getElementById("code-highlight");
+  const gutter = document.getElementById("code-gutter");
+  if (!area || !layer || !gutter) return;
 
-    box.classList.remove("hidden");
-    box.innerHTML = "Entraînement des modèles en cours...";
-    const form = new FormData();
-    form.append("file", input.files[0]);
-    try {
-      const res = await fetch("/train/dataset", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || `Erreur HTTP ${res.status}`);
-      box.innerHTML = `<p><strong>Entraînement terminé.</strong></p>` + renderMetricsReport(data);
-      await loadMetrics();
-    } catch (err) {
-      box.innerHTML = `<div class="alert risk-high">Erreur : ${err.message}</div>`;
+  // Ordre : commentaire, chaîne, nom après def/class, mot-clé, builtin, nombre, appel
+  const TOKENS = /(#.*)|((?:\b[rRbBuUfF]{1,2})?(?:"""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\b(?:def|class)\b)([ \t]+)(\w+)|\b(False|None|True|and|as|assert|async|await|break|class|continue|def|del|elif|else|except|finally|for|from|global|if|import|in|is|lambda|nonlocal|not|or|pass|raise|return|try|while|with|yield)\b|\b(int|str|float|bool|list|dict|set|tuple|len|range|print|enumerate|isinstance|sum|min|max|abs|open|zip|map|filter|sorted|super|self)\b|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)(?=\()/g;
+
+  const span = (cls, text) => `<span class="tk-${cls}">${escapeHtml(text)}</span>`;
+
+  function highlight(code) {
+    let html = "";
+    let last = 0;
+    for (const m of code.matchAll(TOKENS)) {
+      html += escapeHtml(code.slice(last, m.index));
+      const [all, com, str, defKw, space, defName, kw, builtin, num, fn] = m;
+      if (com) html += span("com", com);
+      else if (str) html += span("str", str);
+      else if (defKw) html += span("def", defKw) + space + span("fn", defName);
+      else if (kw) html += span(/^(True|False|None|def|class|and|or|not|in|is)$/.test(kw) ? "def" : "kw", kw);
+      else if (builtin) html += span("bi", builtin);
+      else if (num) html += span("num", num);
+      else if (fn) html += span("fn", fn);
+      last = m.index + all.length;
+    }
+    return html + escapeHtml(code.slice(last));
+  }
+
+  function syncScroll() {
+    layer.scrollTop = area.scrollTop;
+    layer.scrollLeft = area.scrollLeft;
+    gutter.scrollTop = area.scrollTop;
+  }
+
+  function updateCursor() {
+    const before = area.value.slice(0, area.selectionStart).split("\n");
+    document.getElementById("ide-cursor").textContent =
+      `Ln ${before.length}, Col ${before[before.length - 1].length + 1}`;
+  }
+
+  function render() {
+    layer.firstElementChild.innerHTML = highlight(area.value) + "\n";
+    gutter.firstElementChild.textContent =
+      area.value.split("\n").map((_, i) => i + 1).join("\n");
+    // La hauteur suit le nombre de lignes : pas de scroll vertical
+    area.closest(".ide-body").style.height =
+      `${area.value.split("\n").length * 22 + 32}px`;
+    syncScroll();
+    updateCursor();
+  }
+
+  area.addEventListener("input", render);
+  document.getElementById("btn-clear")?.addEventListener("click", () => {
+    area.value = "";
+    render();
+    document.getElementById("snippet-result")?.classList.add("hidden");
+    area.focus();
+  });
+  area.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      document.getElementById("btn-analyze-snippet")?.click();
     }
   });
+  area.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "select"].forEach((e) => area.addEventListener(e, updateCursor));
 
-  loadMetrics();
+  // Tab = 4 espaces ; Échap puis Tab permet de sortir de l'éditeur
+  let escaped = false;
+  area.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { escaped = true; return; }
+    if (e.key === "Tab" && !e.shiftKey && !escaped) {
+      e.preventDefault();
+      area.setRangeText("    ", area.selectionStart, area.selectionEnd, "end");
+      render();
+    }
+    escaped = false;
+  });
+
+  render();
+});
+
+/* ========== Glisser-déposer des fichiers ========== */
+window.addEventListener("DOMContentLoaded", () => {
+  // Empêche le navigateur d'ouvrir un fichier lâché à côté de la zone
+  ["dragover", "drop"].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      if (!e.target.matches('input[type="file"]')) e.preventDefault();
+    });
+  });
+
+  document.querySelectorAll(".dropzone").forEach((zone) => {
+    const input = zone.querySelector("input");
+    const title = zone.querySelector(".dropzone-title");
+    const hint = zone.querySelector(".dropzone-hint");
+
+    ["dragenter", "dragover"].forEach((t) => input.addEventListener(t, () => zone.classList.add("dragging")));
+    ["dragleave", "drop"].forEach((t) => input.addEventListener(t, () => zone.classList.remove("dragging")));
+
+    input.addEventListener("change", () => {
+      const file = input.files[0];
+      const valid = !!file && file.name.toLowerCase().endsWith(input.accept);
+      zone.classList.toggle("ready", valid);
+      zone.classList.toggle("invalid", !!file && !valid);
+      if (valid) {
+        title.textContent = file.name;
+        hint.textContent = `${(file.size / 1024).toFixed(1)} Ko · cliquez pour changer`;
+      } else {
+        input.value = "";
+        title.textContent = file ? `Format refusé : choisissez un fichier ${input.accept}` : title.dataset.default;
+        hint.textContent = hint.dataset.default;
+      }
+    });
+  });
+});
+
+/* ========== Effets visuels ========== */
+window.addEventListener("DOMContentLoaded", () => {
+  const hero = document.querySelector(".hero");
+  const bar = document.querySelector(".scroll-progress");
+
+  // Lumière qui suit la souris dans la bannière
+  hero?.addEventListener("pointermove", (e) => {
+    const box = hero.getBoundingClientRect();
+    hero.style.setProperty("--mx", `${e.clientX - box.left}px`);
+    hero.style.setProperty("--my", `${e.clientY - box.top}px`);
+  });
+
+  // Barre de progression du scroll sous la navigation
+  function updateProgress() {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const nav = document.querySelector(".sidebar");
+    if (!bar || !nav) return;
+    bar.style.top = `${nav.offsetHeight}px`;
+    bar.style.transform = `scaleX(${max > 0 ? window.scrollY / max : 0})`;
+  }
+  window.addEventListener("scroll", updateProgress, { passive: true });
+  window.addEventListener("resize", updateProgress);
+  updateProgress();
+
+});
+
+/* ========== Apparition du rapport ========== */
+window.addEventListener("DOMContentLoaded", () => {
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  document.querySelectorAll("#snippet-result, #file-result").forEach((box) => {
+    new MutationObserver(() => {
+      const report = box.querySelector(".report");
+      if (!report) return;
+      report.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "nearest" });
+      if (reduced) return;
+
+      // Le pourcentage monte de 0 jusqu'au résultat
+      const label = report.querySelector("[data-count]");
+      const target = Number(label.dataset.count);
+      let start;
+      label.textContent = "0.0%";
+      function tick(time) {
+        start ??= time;
+        const t = Math.min(1, (time - start) / 1200);
+        label.textContent = `${(target * (1 - Math.pow(1 - t, 3))).toFixed(1)}%`;
+        if (t < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }).observe(box, { childList: true });
+  });
+});
+
+/* ========== Mode clair / sombre ========== */
+window.addEventListener("DOMContentLoaded", () => {
+  const root = document.documentElement;
+  const toggle = document.getElementById("theme-toggle");
+  if (!toggle) return;
+  const isDark = () => root.dataset.theme === "dark";
+  toggle.setAttribute("aria-pressed", String(isDark()));
+
+  toggle.addEventListener("click", () => {
+    const next = isDark() ? "light" : "dark";
+    root.classList.add("theme-switching");
+    root.dataset.theme = next;
+    toggle.setAttribute("aria-pressed", String(next === "dark"));
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    setTimeout(() => root.classList.remove("theme-switching"), 400);
+  });
 });

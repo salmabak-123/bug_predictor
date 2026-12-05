@@ -117,6 +117,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Échantillonnage du dataset Defectors (split time)")
     parser.add_argument("--source", required=True, help="Chemin vers le dossier 'time'")
     parser.add_argument("--output", default="data/processed/defectors_time_sample.csv")
-    parser.add_argument("--max-per-split", type=int, default=1500)
+    parser.add_argument("--max-per-split", type=int, default=1500, help="Lignes max par fichier")
     args = parser.parse_args()
     build_sample_from_time_split(args.source, args.output, args.max_per_split)
