@@ -136,7 +136,7 @@ class AnalyseurGit:
                     continue
                 rel = relatif.as_posix()
                 try:
-                    content = py_file.read_text(encoding="utf-8", errors="ignore")
+                    content = py_file.read_text(encoding="utf-8-sig", errors="ignore")
                 except OSError:
                     continue
                 if not content.strip():

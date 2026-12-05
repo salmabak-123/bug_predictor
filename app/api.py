@@ -116,6 +116,13 @@ async def recevoir_code(payload: SnippetRequest) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _decoder_source(raw_bytes: bytes) -> str:
+    """Décode un fichier source en acceptant UTF-8 (avec ou sans BOM) et UTF-16."""
+    if raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw_bytes.decode("utf-16", errors="ignore")
+    return raw_bytes.decode("utf-8-sig", errors="ignore")
+
+
 @app.post("/predict/file")
 async def recevoir_fichier(file: UploadFile = File(...)) -> Dict[str, Any]:
     if not file.filename or not file.filename.endswith(".py"):
@@ -126,7 +133,7 @@ async def recevoir_fichier(file: UploadFile = File(...)) -> Dict[str, Any]:
     raw_bytes = await file.read(MAX_CODE_SIZE + 1)
     if len(raw_bytes) > MAX_CODE_SIZE:
         raise HTTPException(status_code=413, detail="Fichier trop volumineux (max 1 Mo).")
-    contenu = raw_bytes.decode("utf-8", errors="ignore")
+    contenu = _decoder_source(raw_bytes)
     try:
         return await run_in_threadpool(_executer_prediction_sync, file.filename, contenu)
     except ValueError as exc:
